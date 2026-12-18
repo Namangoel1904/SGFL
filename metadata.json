@@ -1,0 +1,6 @@
+{
+  "name": "DraftFlow Studio",
+  "description": "Enterprise document automation workspace for precision blank replacement, live preview, and DOCX/PDF export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
