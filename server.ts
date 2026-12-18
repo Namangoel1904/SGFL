@@ -174,21 +174,47 @@ async function startServer() {
   app.use(express.json({ limit: '25mb' }));
 
   // Auth routes
+  app.get('/api/auth/status', (_req, res) => {
+    const envPass = (process.env.APP_PASSWORD || '').trim();
+    res.json({
+      canChangeInApp: !envPass,
+      managedBy: envPass ? 'env' : 'server',
+      envConfigured: Boolean(envPass),
+    });
+  });
+
   app.post('/api/auth/verify', async (req, res) => {
     try {
-      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
       if (!password) {
         res.status(400).json({ error: 'Password is required' });
         return;
       }
-      const record = await readAuthRecord();
-      if (!verifyPasswordHash(password, record)) {
-        res.status(401).json({ error: 'Incorrect passcode. Please try again.' });
-        return;
+
+      const envPass = (process.env.APP_PASSWORD || '').trim();
+      if (envPass) {
+        const a = crypto.createHash('sha256').update(password).digest();
+        const b = crypto.createHash('sha256').update(envPass).digest();
+        if (!crypto.timingSafeEqual(a, b)) {
+          res.status(401).json({ error: 'Incorrect passcode. Please try again.' });
+          return;
+        }
+      } else {
+        const record = await readAuthRecord();
+        if (!verifyPasswordHash(password, record)) {
+          res.status(401).json({ error: 'Incorrect passcode. Please try again.' });
+          return;
+        }
       }
+
       const token = crypto.randomBytes(32).toString('hex');
       activeTokens.add(token);
-      res.json({ token });
+      res.json({
+        token,
+        canChangeInApp: !envPass,
+        managedBy: envPass ? 'env' : 'server',
+        envConfigured: Boolean(envPass),
+      });
     } catch {
       res.status(500).json({ error: 'Failed to verify passcode' });
     }
@@ -203,8 +229,17 @@ async function startServer() {
 
   app.post('/api/auth/change-password', requireAuth, async (req, res) => {
     try {
+      const envPass = (process.env.APP_PASSWORD || '').trim();
+      if (envPass) {
+        res.status(400).json({
+          error:
+            'Passcode is controlled by the APP_PASSWORD environment variable. Update it in Settings/Secrets.',
+        });
+        return;
+      }
+
       const currentPassword =
-        typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+        typeof req.body?.currentPassword === 'string' ? req.body.currentPassword.trim() : '';
       const newPassword =
         typeof req.body?.newPassword === 'string' ? req.body.newPassword.trim() : '';
 

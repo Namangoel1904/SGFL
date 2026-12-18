@@ -12,6 +12,7 @@ import type {
   TemplateField,
 } from './lib/types';
 import {
+  type AuthSession,
   loadWorkspace,
   logoutWorkspace,
   resetTemplateCard,
@@ -21,8 +22,8 @@ import {
 } from './lib/workspaceClient';
 
 export default function App() {
-  // Auth token kept strictly in memory so every fresh landing/reload requires passcode
-  const [authToken, setAuthToken] = useState<string | null>(null);
+  // Auth session kept strictly in memory so every fresh landing/reload requires passcode
+  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('templates');
   const [cards, setCards] = useState<TemplateCard[]>([]);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -34,12 +35,14 @@ export default function App() {
   const [uploadingCardId, setUploadingCardId] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
+  const authToken = authSession?.token ?? null;
+
   const loadWorkspaceData = useCallback(async (token: string) => {
     setLoadingWorkspace(true);
     try {
       const data = await loadWorkspace(token);
       if (data.unauthorized) {
-        setAuthToken(null);
+        setAuthSession(null);
         return;
       }
       setCards(data.cards);
@@ -59,7 +62,7 @@ export default function App() {
     if (authToken) {
       void logoutWorkspace(authToken);
     }
-    setAuthToken(null);
+    setAuthSession(null);
     setSelectedCardId(null);
     setActiveTab('templates');
   };
@@ -123,8 +126,8 @@ export default function App() {
     }
   };
 
-  if (!authToken) {
-    return <PasswordGate onUnlock={(token) => setAuthToken(token)} />;
+  if (!authSession) {
+    return <PasswordGate onUnlock={(session) => setAuthSession(session)} />;
   }
 
   const selectedCard = cards.find((c) => c.id === selectedCardId) ?? null;
@@ -159,13 +162,15 @@ export default function App() {
         />
       ) : activeTab === 'security' ? (
         <SecurityView
-          authToken={authToken}
+          authToken={authSession.token}
+          canChangeInApp={authSession.canChangeInApp}
+          managedBy={authSession.managedBy}
           onBackToTemplates={() => setActiveTab('templates')}
         />
       ) : selectedCard && selectedCard.status === 'ready' ? (
         <DocumentStudio
           card={selectedCard}
-          authToken={authToken}
+          authToken={authSession.token}
           sharedProfile={profile}
           initialValues={draftValuesByCard[selectedCard.id] ?? {}}
           onChangeValues={(id, next) =>

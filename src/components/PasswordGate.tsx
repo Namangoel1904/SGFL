@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Lock, ArrowRight } from 'lucide-react';
-import { verifyPasscode } from '../lib/workspaceClient';
+import { type AuthSession, verifyPasscode } from '../lib/workspaceClient';
 
 interface PasswordGateProps {
-  onUnlock: (token: string) => void;
+  onUnlock: (session: AuthSession) => void;
 }
 
 export const PasswordGate: React.FC<PasswordGateProps> = ({ onUnlock }) => {
@@ -23,11 +23,11 @@ export const PasswordGate: React.FC<PasswordGateProps> = ({ onUnlock }) => {
     setError(null);
     try {
       const result = await verifyPasscode(password);
-      if (!result.ok || !result.token) {
+      if (!result.ok || !result.session) {
         setError(result.error || 'Incorrect passcode. Please try again.');
         return;
       }
-      onUnlock(result.token);
+      onUnlock(result.session);
     } catch {
       setError('Unable to verify passcode. Please retry.');
     } finally {
